@@ -47,6 +47,16 @@ article { scroll-margin-top: 4rem;
 .embed { aspect-ratio: 16/9; width: 100%; border: 0; border-radius: 8px; }
 dialog { border: 0; background: transparent; max-width: 94vw;
   img { max-width: 94vw; max-height: 90vh; } &::backdrop { background: rgb(0 0 0 / .8); } }
+.floatenv { overflow: hidden;
+  .thumb { width: 45%; margin: 0 1rem .5rem 0; }
+  &.float-left .thumb { float: left; }
+  &.float-right .thumb { float: right; margin: 0 0 .5rem 1rem; } }
+.image-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; }
+.thumb { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .4rem;
+  img { border-radius: 4px; display: block; }
+  figcaption { color: var(--muted); font-size: .88rem; text-align: center; padding-top: .3rem; } }
+.pilcrow { opacity: 0; color: var(--muted); }
+h2:hover .pilcrow, h3:hover .pilcrow { opacity: 1; }
 footer { max-width: 1100px; margin: auto; padding: 1rem; color: var(--muted); font-size: .85rem;
   border-top: 1px solid var(--border); }
 </style>
@@ -82,6 +92,9 @@ const setTheme = t => document.documentElement.dataset.theme =
   DARK.includes(t?.toLowerCase()) ? 'dark' : t === 'light' ? 'light' : '';
 setTheme(localStorage.mdwikiTheme ?? config.theme);
 if (config.title) { document.title = config.title; $('.brand').textContent = config.title; }
+if (config.useSideMenu === false) $('#toc').remove();
+if (config.additionalFooterText) $('footer').append(' · ' + config.additionalFooterText);
+marked.use({ breaks: config.lineBreaks !== 'original' });
 $('#theme').addEventListener('click', () => {
   const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark')
     && document.documentElement.dataset.theme !== 'light';
@@ -220,7 +233,27 @@ async function highlight(root) {
   await hljsLoaded;
   blocks.forEach(b => hljs.highlightElement(b));
 }
+function layoutImages(root) {
+  for (const p of root.querySelectorAll('p')) {
+    const imgs = [...p.querySelectorAll(':scope > img')];
+    if (!imgs.length) continue;
+    const hasText = p.textContent.trim().length > 0;
+    if (hasText) {  // float: image first -> left, text first -> right (original behaviour)
+      p.classList.add('floatenv',
+        p.firstElementChild === imgs[0] ? 'float-left' : 'float-right');
+    } else if (imgs.length > 1) {
+      p.classList.add('image-group');
+    }
+    for (const img of imgs) {  // thumbnail frame + caption from alt text
+      const fig = h('figure', { className: 'thumb' });
+      img.replaceWith(fig);
+      fig.append(img);
+      if (img.alt) fig.append(h('figcaption', { textContent: img.alt }));
+    }
+  }
+}
 function enhance(root) {
+  layoutImages(root);
   for (const p of root.querySelectorAll('p')) {
     const word = p.textContent.trimStart().split(/[:!]/, 1)[0].toLowerCase();
     if (['note', 'warning', 'hint'].includes(word)) p.className = `alert alert-${word}`;
@@ -244,7 +277,10 @@ function buildToc(root) {
     seen.set(id, n);
     head.id = n > 1 ? `${id}-${n}` : id;
   }
-  $('#toc').replaceChildren(...heads.map(head => h('a', {
+  for (const head of heads)
+    head.append(h('a', { className: 'pilcrow', href: `#!${state.page}#${head.id}`,
+      textContent: ' ' + (config.anchorCharacter ?? '¶') }));
+  $('#toc')?.replaceChildren(...heads.map(head => h('a', {
     className: head.tagName.toLowerCase(),
     href: `#!${state.page}#${head.id}`,
     textContent: head.textContent,
