@@ -145,7 +145,6 @@ const gimmicks = {
   youtube: (el, id) => el.replaceWith(h('iframe', { className: 'embed', allowFullscreen: true,
     src: `https://www.youtube-nocookie.com/embed/${id}` })),
   iframe: (el, url) => el.replaceWith(h('iframe', { className: 'embed', src: url })),
-    srcdoc: `<script src="https://gist.github.com/${id}.js"><\/script>` })),
   math: async el => {
     const temml = (await import('temml')).default;
     const walker = document.createTreeWalker($('#content'), NodeFilter.SHOW_TEXT);
