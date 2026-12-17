@@ -51,7 +51,7 @@ dialog { border: 0; background: transparent; max-width: 94vw;
   .thumb { width: 45%; margin: 0 1rem .5rem 0; }
   &.float-left .thumb { float: left; }
   &.float-right .thumb { float: right; margin: 0 0 .5rem 1rem; } }
-.image-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; }
+.image-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem; }
 .thumb { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .4rem;
   img { border-radius: 4px; display: block; }
   figcaption { color: var(--muted); font-size: .88rem; text-align: center; padding-top: .3rem; } }
@@ -231,7 +231,7 @@ async function highlight(root) {
       h('script', { src: `${base}/highlight.min.js`, onload: resolve, onerror: reject })));
   })();
   await hljsLoaded;
-  blocks.forEach(b => hljs.highlightElement(b));
+  blocks.forEach(b => { if (b.className.startsWith('language-')) hljs.highlightElement(b); });
 }
 function layoutImages(root) {
   for (const p of root.querySelectorAll('p')) {
@@ -240,7 +240,7 @@ function layoutImages(root) {
     const hasText = p.textContent.trim().length > 0;
     if (hasText) {  // float: image first -> left, text first -> right (original behaviour)
       p.classList.add('floatenv',
-        p.firstElementChild === imgs[0] ? 'float-left' : 'float-right');
+        p.firstChild === imgs[0] ? 'float-left' : 'float-right');
     } else if (imgs.length > 1) {
       p.classList.add('image-group');
     }
@@ -277,14 +277,14 @@ function buildToc(root) {
     seen.set(id, n);
     head.id = n > 1 ? `${id}-${n}` : id;
   }
-  for (const head of heads)
-    head.append(h('a', { className: 'pilcrow', href: `#!${state.page}#${head.id}`,
-      textContent: ' ' + (config.anchorCharacter ?? '¶') }));
   $('#toc')?.replaceChildren(...heads.map(head => h('a', {
     className: head.tagName.toLowerCase(),
     href: `#!${state.page}#${head.id}`,
     textContent: head.textContent,
   })));
+  for (const head of heads)
+    head.append(h('a', { className: 'pilcrow', href: `#!${state.page}#${head.id}`,
+      textContent: ' ' + (config.anchorCharacter ?? '¶') }));
   // scroll-spy: highlight the last heading scrolled past the sticky header.
   // (IntersectionObserver misses headings jumped over by fast/anchor scrolling.)
   const links = [...$('#toc').children];
