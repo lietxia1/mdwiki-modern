@@ -44,7 +44,7 @@ Hint: 这是小技巧，绿色边框。
 
 ## 代码块
 
-三个反引号加语言名。代码只做等宽排版，不做语法高亮（为了零依赖）：
+三个反引号加语言名，自动语法高亮（highlight.js，只在有代码块的页面加载）：
 
     ```js
     console.log("hello");
@@ -162,5 +162,5 @@ $$ x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a} $$
 ## 和原版的差异
 
 - 砍掉的 gimmick：yuml（服务已过时）、leaflet 地图、图片轮播、GitHub Gist、ForkMeOnGitHub、Twitter/Facebook 按钮、Google Maps
-- 代码不高亮；公式用 Temml 转原生 MathML，不再是 MathJax；图表是原生 SVG，不再是 Chart.js
+- 代码高亮用 highlight.js（原版 Prism）；公式用 Temml 转原生 MathML，不再是 MathJax；图表是原生 SVG，不再是 Chart.js
 - 其余写法与原版兼容，旧的 `.md` 文件可以直接搬过来

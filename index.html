@@ -203,6 +203,23 @@ const gimmicks = {
   },
 };
 
+let hljsLoaded;
+async function highlight(root) {
+  const blocks = root.querySelectorAll('pre code');
+  if (!blocks.length) return;
+  hljsLoaded ??= (async () => {
+    const base = 'https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.13.0';
+    document.head.append(
+      h('link', { rel: 'stylesheet', href: `${base}/styles/github.min.css`,
+                  media: '(prefers-color-scheme: light)' }),
+      h('link', { rel: 'stylesheet', href: `${base}/styles/github-dark.min.css`,
+                  media: '(prefers-color-scheme: dark)' }));
+    await new Promise((resolve, reject) => document.head.append(
+      h('script', { src: `${base}/highlight.min.js`, onload: resolve, onerror: reject })));
+  })();
+  await hljsLoaded;
+  blocks.forEach(b => hljs.highlightElement(b));
+}
 function enhance(root) {
   for (const p of root.querySelectorAll('p')) {
     const word = p.textContent.trimStart().split(/[:!]/, 1)[0].toLowerCase();
@@ -217,9 +234,9 @@ function enhance(root) {
 
 // ---------- table of contents ----------
 const slug = s => s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
-let spy;
+let onScroll;
 function buildToc(root) {
-  spy?.disconnect();
+  if (onScroll) removeEventListener('scroll', onScroll);
   const seen = new Map();
   const heads = [...root.querySelectorAll('h2,h3')];
   for (const head of heads) {
@@ -232,12 +249,21 @@ function buildToc(root) {
     href: `#!${state.page}#${head.id}`,
     textContent: head.textContent,
   })));
-  spy = new IntersectionObserver(entries => {
-    for (const e of entries) if (e.isIntersecting)
-      for (const a of document.querySelectorAll('#toc a'))
-        a.classList.toggle('active', a.hash.endsWith('#' + e.target.id));
-  }, { rootMargin: '0px 0px -80% 0px' });
-  heads.forEach(head => spy.observe(head));
+  // scroll-spy: highlight the last heading scrolled past the sticky header.
+  // (IntersectionObserver misses headings jumped over by fast/anchor scrolling.)
+  const links = [...$('#toc').children];
+  let ticking = false;
+  onScroll = () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const current = heads.filter(head => head.getBoundingClientRect().top <= 80).at(-1);
+      links.forEach((a, i) => a.classList.toggle('active', heads[i] === current));
+    });
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 }
 
 // ---------- navigation.md ----------
@@ -271,7 +297,7 @@ async function render() {
     $('#content').replaceChildren(frag);
     const h1 = $('#content h1');
     if (h1) document.title = `${h1.textContent} · ${config.title || 'MDwiki'}`;
-    rewrite($('#content')); enhance($('#content')); buildToc($('#content'));
+    rewrite($('#content')); enhance($('#content')); buildToc($('#content')); highlight($('#content'));
     if (anchor) document.getElementById(anchor)?.scrollIntoView(); else scrollTo(0, 0);
   };
   document.startViewTransition ? document.startViewTransition(swap) : swap();
