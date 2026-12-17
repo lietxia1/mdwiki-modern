@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MDwiki</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root { color-scheme: light dark;
+  --bg: light-dark(#fff, #0d1117); --fg: light-dark(#1f2328, #e6edf3);
+  --muted: light-dark(#656d76, #8d96a0); --border: light-dark(#d1d9e0, #30363d);
+  --accent: light-dark(#0969da, #4493f8); --surface: light-dark(#f6f8fa, #161b22); }
+[data-theme=light] { color-scheme: light; } [data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+a { color: var(--accent); text-decoration: none; &:hover { text-decoration: underline; } }
+header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border);
+  nav { max-width: 1100px; margin: auto; display: flex; align-items: center; gap: 1.2rem; padding: .55rem 1rem; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 1.1rem; color: var(--fg); }
+  ul { display: flex; gap: 1rem; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+  li { position: relative;
+    > ul { display: none; position: absolute; top: 100%; left: 0; min-width: 10rem; padding: .4rem .8rem;
+      flex-direction: column; gap: .3rem; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+    &:hover > ul, &:focus-within > ul { display: flex; } }
+  button { margin-left: auto; background: none; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--fg); padding: .25rem .6rem; cursor: pointer; } }
+main { max-width: 1100px; margin: auto; padding: 1rem; display: grid; grid-template-columns: minmax(0,1fr) 220px; gap: 2rem;
+  @media (width <= 860px) { grid-template-columns: 1fr; } }
+#toc { position: sticky; top: 4rem; align-self: start; font-size: .9rem; border-left: 1px solid var(--border); padding-left: 1rem;
+  @media (width <= 860px) { display: none; }
+  a { display: block; color: var(--muted); padding: .12rem 0;
+    &.active { color: var(--accent); font-weight: 600; } &.h3 { padding-left: 1rem; } } }
+article {
+  img { max-width: 100%; cursor: zoom-in; }
+  table { border-collapse: collapse; display: block; overflow: auto; }
+  th, td { border: 1px solid var(--border); padding: .4rem .7rem; }
+  code { background: var(--surface); padding: .15em .35em; border-radius: 6px; font-size: .9em; }
+  pre { background: var(--surface); padding: 1rem; border-radius: 8px; overflow: auto;
+    code { background: none; padding: 0; } }
+  blockquote { border-left: 4px solid var(--border); margin: 0; padding: 0 1rem; color: var(--muted); } }
+.alert { border: 1px solid; border-radius: 8px; padding: .7rem 1rem; margin: 1rem 0;
+  &.alert-note { border-color: var(--accent); } &.alert-warning { border-color: #d29922; }
+  &.alert-hint { border-color: #3fb950; } }
+.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .5rem;
+  img { scroll-snap-align: center; flex: 0 0 100%; object-fit: contain; } }
+.embed { aspect-ratio: 16/9; width: 100%; border: 0; border-radius: 8px; }
+dialog { border: 0; background: transparent; max-width: 94vw;
+  img { max-width: 94vw; max-height: 90vh; } &::backdrop { background: rgb(0 0 0 / .8); } }
+footer { max-width: 1100px; margin: auto; padding: 1rem; color: var(--muted); font-size: .85rem;
+  border-top: 1px solid var(--border); }
+</style>
+<script type="importmap">{"imports":{
+  "marked":"https://cdn.jsdelivr.net/npm/marked@18.4.2/+esm",
+  "dompurify":"https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm","temml":"https://cdn.jsdelivr.net/npm/temml@0.14.1/+esm"}}</script>
+</head>
+<body>
+<header><nav>
+  <a class="brand" href="#!index.md">MDwiki</a><span id="menu"></span>
+  <button id="theme" title="切换深色/浅色">🌓</button>
+</nav></header>
+<main><article id="content">加载中…</article><aside id="toc"></aside></main>
+<footer>Powered by MDwiki (modern single-file rewrite)</footer>
+<dialog id="lightbox"><img alt=""></dialog>
+
+<script type="module">
+import { marked } from 'marked';
+
+const $ = s => document.querySelector(s);
+const h = (tag, props = {}, ...children) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children);
+  return el;
+};
+const base = new URL('.', location.href);          // site root, subpath-safe
+const state = { page: 'index.md', dir: '', abort: null };
+
+// ---------- config & theme ----------
+const config = await fetch('config.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const DARK = ['dark', 'slate', 'cyborg', 'superhero'];
+const setTheme = t => document.documentElement.dataset.theme =
+  DARK.includes(t?.toLowerCase()) ? 'dark' : t === 'light' ? 'light' : '';
+setTheme(localStorage.mdwikiTheme ?? config.theme);
+if (config.title) { document.title = config.title; $('.brand').textContent = config.title; }
+$('#theme').addEventListener('click', () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme.includes('dark')
+    && document.documentElement.dataset.theme !== 'light';
+  localStorage.mdwikiTheme = dark ? 'light' : 'dark';
+  setTheme(localStorage.mdwikiTheme);
+});
+
+// ---------- markdown -> sanitized DOM ----------
+// Native Sanitizer API where available (Chrome/Edge/Firefox 2026+);
+// DOMPurify is dynamically imported only as the Safari fallback.
+let purify;
+async function parseMarkdown(md) {
+  const html = marked.parse(md);
+  const tpl = document.createElement('template');
+  if ('setHTML' in tpl) {
+    tpl.setHTML(html, { sanitizer: { elements: [
+      'a','abbr','b','blockquote','br','code','dd','del','details','div','dl','dt','em',
+      'h1','h2','h3','h4','h5','h6','hr','i','img','input','kbd','li','ol','p','pre',
+      's','span','strong','sub','summary','sup','table','tbody','td','th','thead','tr','ul'],
+      attributes: ['href','src','alt','title','class','id','align','checked','disabled','type','start'] } });
+  } else {
+    purify ??= (await import('dompurify')).default;
+    tpl.innerHTML = purify.sanitize(html);
+  }
+  return tpl.content;
+}
+const fetchText = async (url, signal) => {
+  const r = await fetch(url, { signal });
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+};
+
+// ---------- link/image rewriting ----------
+function rewrite(root) {
+  for (const a of root.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href');
+    if (href.startsWith('#')) { a.href = `#!${state.page}${href}`; continue; }
+    if (!URL.canParse(href, base)) continue;
+    const url = new URL(href, new URL(state.dir, base));
+    if (url.origin === location.origin && url.pathname.toLowerCase().endsWith('.md'))
+      a.href = '#!' + decodeURIComponent(url.pathname.slice(base.pathname.length)) + url.hash;
+  }
+  for (const img of root.querySelectorAll('img[src]')) {
+    const src = img.getAttribute('src');
+    if (state.dir && !URL.canParse(src) && !src.startsWith('/')) img.src = state.dir + src;
+  }
+}
+// one delegated listener for the whole article (lightbox)
+$('#content').addEventListener('click', e => {
+  if (e.target.tagName !== 'IMG') return;
+  const box = $('#lightbox');
+  box.querySelector('img').src = e.target.src;
+  box.showModal();
+});
+$('#lightbox').addEventListener('click', e => e.currentTarget.close());
+
+// ---------- gimmicks: [gimmick:name](argument) ----------
+
+const gimmicks = {
+  themechooser: (el, arg) => { el.remove(); setTheme(arg); },
+  youtube: (el, id) => el.replaceWith(h('iframe', { className: 'embed', allowFullscreen: true,
+    src: `https://www.youtube-nocookie.com/embed/${id}` })),
+  iframe: (el, url) => el.replaceWith(h('iframe', { className: 'embed', src: url })),
+  gist: (el, id) => el.replaceWith(h('script', { src: `https://gist.github.com/${id}.js` })),
+  carousel: el => {
+    const box = h('div', { className: 'carousel' }, ...el.closest('p').querySelectorAll('img'));
+    el.replaceWith(box);
+  },
+  math: async el => {
+    const temml = (await import('temml')).default;
+    const walker = document.createTreeWalker($('#content'), NodeFilter.SHOW_TEXT);
+    for (let node; node = walker.nextNode();) {
+      if (!node.data.includes('$') || node.parentElement.closest('code,pre')) continue;
+      const frag = document.createDocumentFragment();
+      for (const part of node.data.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g)) {
+        const m = part.match(/^\$\$([\s\S]+)\$\$$|^\$([^$]+)\$$/);
+        if (!m) { frag.append(part); continue; }
+        const span = h('span');
+        const mathml = temml.renderToString(m[1] ?? m[2], { displayMode: !!m[1], throwOnError: false });
+        if ('setHTML' in span) span.setHTML(mathml);
+        else { purify ??= (await import('dompurify')).default;
+               span.innerHTML = purify.sanitize(mathml, { USE_PROFILES: { mathMl: true } }); }
+        frag.append(span);
+      }
+      node.replaceWith(frag);
+    }
+    el.remove();
+  },
+  chart: (el, type = 'bar') => {           // native SVG, no chart library
+    const table = el.closest('p')?.nextElementSibling;
+    if (!table) return;
+    const [head, ...data] = [...table.rows].map(r => [...r.cells].map(c => c.textContent.trim()));
+    const max = Math.max(...data.flatMap(r => r.slice(1).map(Number)), 1);
+    const W = 640, H = 320, bw = W / data.length / (head.length - 1) * .8;
+    const colors = ['#0969da', '#3fb950', '#d29922', '#f85149', '#bc8cff'];
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H + 24}`, style: 'width:100%' });
+    data.forEach((row, i) => {
+      row.slice(1).forEach((v, j) => {
+        const height = v / max * (H - 20), x = i * W / data.length + j * bw + 8;
+        const shape = type === 'line'
+          ? svg('circle', { cx: x + bw / 2, cy: H - height, r: 4, fill: colors[j % 5] })
+          : svg('rect', { x, y: H - height, width: bw * .85, height, fill: colors[j % 5] });
+        shape.append(svg('title', {}, `${head[j + 1]}: ${v}`));
+        root.append(shape);
+      });
+      root.append(svg('text',
+        { x: i * W / data.length + 8, y: H + 18, fill: 'currentColor', 'font-size': 13 }, row[0]));
+    });
+    el.replaceWith(root);
+    table.remove();
+  },
+};
+
+function enhance(root) {
+  for (const p of root.querySelectorAll('p')) {
+    const word = p.textContent.trimStart().split(/[:!]/, 1)[0].toLowerCase();
+    if (['note', 'warning', 'hint'].includes(word)) p.className = `alert alert-${word}`;
+  }
+  for (const a of root.querySelectorAll('a')) {
+    const text = a.textContent.trim();
+    if (text.startsWith('gimmick:'))
+      gimmicks[text.slice(8).toLowerCase()]?.(a, a.getAttribute('href') ?? '');
+  }
+}
+
+// ---------- table of contents ----------
+const slug = s => s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+let spy;
+function buildToc(root) {
+  spy?.disconnect();
+  const seen = new Map();
+  const heads = [...root.querySelectorAll('h2,h3')];
+  for (const head of heads) {
+    const id = slug(head.textContent), n = (seen.get(id) ?? 0) + 1;
+    seen.set(id, n);
+    head.id = n > 1 ? `${id}-${n}` : id;
+  }
+  $('#toc').replaceChildren(...heads.map(head => h('a', {
+    className: head.tagName.toLowerCase(),
+    href: `#!${state.page}#${head.id}`,
+    textContent: head.textContent,
+  })));
+  spy = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting)
+      for (const a of document.querySelectorAll('#toc a'))
+        a.classList.toggle('active', a.hash.endsWith('#' + e.target.id));
+  }, { rootMargin: '0px 0px -80% 0px' });
+  heads.forEach(head => spy.observe(head));
+}
+
+// ---------- navigation.md ----------
+try {
+  const nav = await parseMarkdown(await fetchText('navigation.md'));
+  const title = nav.querySelector('h1')?.textContent;
+  if (title && !config.title) { document.title = title; $('.brand').textContent = title; }
+  rewrite(nav);
+  $('#menu').replaceWith(nav.querySelector('ul') ?? '');
+} catch { /* no navigation.md: brand only */ }
+
+// ---------- router ----------
+async function render() {
+  const hash = decodeURIComponent(location.hash.slice(location.hash.startsWith('#!') ? 2 : 1)) || 'index.md';
+  const [page, anchor] = hash.split('#');
+  if (!page.toLowerCase().endsWith('.md')) return document.getElementById(page)?.scrollIntoView();
+  state.page = page;
+  state.dir = page.includes('/') ? page.slice(0, page.lastIndexOf('/') + 1) : '';
+  state.abort?.abort();                       // cancel the previous page fetch
+  state.abort = new AbortController();
+  let frag;
+  try {
+    frag = await parseMarkdown(await fetchText(page, state.abort.signal));
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+    frag = document.createDocumentFragment();
+    frag.append(h('h1', { textContent: '404' }),
+                h('p', {}, '找不到 ', h('code', { textContent: page })));
+  }
+  const swap = () => {
+    $('#content').replaceChildren(frag);
+    const h1 = $('#content h1');
+    if (h1) document.title = `${h1.textContent} · ${config.title || 'MDwiki'}`;
+    rewrite($('#content')); enhance($('#content')); buildToc($('#content'));
+    if (anchor) document.getElementById(anchor)?.scrollIntoView(); else scrollTo(0, 0);
+  };
+  document.startViewTransition ? document.startViewTransition(swap) : swap();
+}
+addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>
