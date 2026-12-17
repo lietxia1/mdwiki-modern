@@ -93,7 +93,7 @@ const setTheme = t => document.documentElement.dataset.theme =
   DARK.includes(t?.toLowerCase()) ? 'dark' : t === 'light' ? 'light' : '';
 setTheme(localStorage.mdwikiTheme ?? config.theme);
 if (config.title) { document.title = config.title; $('.brand').textContent = config.title; }
-if (config.useSideMenu === false) $('#toc').remove();
+if (config.useSideMenu === false) { $('#toc').remove(); $('main').style.gridTemplateColumns = '1fr'; }
 if (config.additionalFooterText) $('footer').append(' · ' + config.additionalFooterText);
 marked.use({ breaks: config.lineBreaks !== 'original' });
 $('#theme').addEventListener('click', () => {
