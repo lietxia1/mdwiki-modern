@@ -51,7 +51,8 @@ dialog { border: 0; background: transparent; max-width: 94vw;
   .thumb { width: 45%; margin: 0 1rem .5rem 0; }
   &.float-left .thumb { float: left; }
   &.float-right .thumb { float: right; margin: 0 0 .5rem 1rem; } }
-.image-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem; }
+.image-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem;
+  br { display: none; } .thumb img { width: 100%; aspect-ratio: 4/3; object-fit: cover; } }
 .thumb { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .4rem;
   img { border-radius: 4px; display: block; }
   figcaption { color: var(--muted); font-size: .88rem; text-align: center; padding-top: .3rem; } }
