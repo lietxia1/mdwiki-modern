@@ -32,7 +32,8 @@ main { max-width: 1100px; margin: auto; padding: 1rem; display: grid; grid-templ
   @media (width <= 860px) { display: none; }
   a { display: block; color: var(--muted); padding: .12rem 0;
     &.active { color: var(--accent); font-weight: 600; } &.h3 { padding-left: 1rem; } } }
-article {
+article { scroll-margin-top: 4rem;
+  h2, h3 { scroll-margin-top: 4rem; }
   img { max-width: 100%; cursor: zoom-in; }
   table { border-collapse: collapse; display: block; overflow: auto; }
   th, td { border: 1px solid var(--border); padding: .4rem .7rem; }
@@ -46,6 +47,7 @@ article {
 .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .5rem;
   img { scroll-snap-align: center; flex: 0 0 100%; object-fit: contain; } }
 .embed { aspect-ratio: 16/9; width: 100%; border: 0; border-radius: 8px; }
+.gist { width: 100%; height: 300px; border: 0; }
 dialog { border: 0; background: transparent; max-width: 94vw;
   img { max-width: 94vw; max-height: 90vh; } &::backdrop { background: rgb(0 0 0 / .8); } }
 footer { max-width: 1100px; margin: auto; padding: 1rem; color: var(--muted); font-size: .85rem;
@@ -146,7 +148,8 @@ const gimmicks = {
   youtube: (el, id) => el.replaceWith(h('iframe', { className: 'embed', allowFullscreen: true,
     src: `https://www.youtube-nocookie.com/embed/${id}` })),
   iframe: (el, url) => el.replaceWith(h('iframe', { className: 'embed', src: url })),
-  gist: (el, id) => el.replaceWith(h('script', { src: `https://gist.github.com/${id}.js` })),
+  gist: (el, id) => el.replaceWith(h('iframe', { className: 'gist',
+    srcdoc: `<script src="https://gist.github.com/${id}.js"><\/script>` })),
   carousel: el => {
     const box = h('div', { className: 'carousel' }, ...el.closest('p').querySelectorAll('img'));
     el.replaceWith(box);
@@ -154,7 +157,9 @@ const gimmicks = {
   math: async el => {
     const temml = (await import('temml')).default;
     const walker = document.createTreeWalker($('#content'), NodeFilter.SHOW_TEXT);
-    for (let node; node = walker.nextNode();) {
+    const nodes = [];
+    for (let node; node = walker.nextNode();) nodes.push(node);
+    for (const node of nodes) {
       if (!node.data.includes('$') || node.parentElement.closest('code,pre')) continue;
       const frag = document.createDocumentFragment();
       for (const part of node.data.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g)) {
@@ -186,6 +191,10 @@ const gimmicks = {
       return e;
     };
     const root = svg('svg', { viewBox: `0 0 ${W} ${H + 24}`, style: 'width:100%' });
+    if (type === 'line') for (let j = 1; j < head.length; j++)
+      root.append(svg('polyline', { fill: 'none', 'stroke-width': 2, stroke: colors[(j - 1) % 5],
+        points: data.map((row, i) =>
+          `${i * W / data.length + (j - 1) * bw + 8 + bw / 2},${H - row[j] / max * (H - 20)}`).join(' ') }));
     data.forEach((row, i) => {
       row.slice(1).forEach((v, j) => {
         const height = v / max * (H - 20), x = i * W / data.length + j * bw + 8;
