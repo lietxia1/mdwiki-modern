@@ -44,10 +44,7 @@ article { scroll-margin-top: 4rem;
 .alert { border: 1px solid; border-radius: 8px; padding: .7rem 1rem; margin: 1rem 0;
   &.alert-note { border-color: var(--accent); } &.alert-warning { border-color: #d29922; }
   &.alert-hint { border-color: #3fb950; } }
-.carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .5rem;
-  img { scroll-snap-align: center; flex: 0 0 100%; object-fit: contain; } }
 .embed { aspect-ratio: 16/9; width: 100%; border: 0; border-radius: 8px; }
-.gist { width: 100%; height: 300px; border: 0; }
 dialog { border: 0; background: transparent; max-width: 94vw;
   img { max-width: 94vw; max-height: 90vh; } &::backdrop { background: rgb(0 0 0 / .8); } }
 footer { max-width: 1100px; margin: auto; padding: 1rem; color: var(--muted); font-size: .85rem;
@@ -148,12 +145,7 @@ const gimmicks = {
   youtube: (el, id) => el.replaceWith(h('iframe', { className: 'embed', allowFullscreen: true,
     src: `https://www.youtube-nocookie.com/embed/${id}` })),
   iframe: (el, url) => el.replaceWith(h('iframe', { className: 'embed', src: url })),
-  gist: (el, id) => el.replaceWith(h('iframe', { className: 'gist',
     srcdoc: `<script src="https://gist.github.com/${id}.js"><\/script>` })),
-  carousel: el => {
-    const box = h('div', { className: 'carousel' }, ...el.closest('p').querySelectorAll('img'));
-    el.replaceWith(box);
-  },
   math: async el => {
     const temml = (await import('temml')).default;
     const walker = document.createTreeWalker($('#content'), NodeFilter.SHOW_TEXT);

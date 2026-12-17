@@ -139,31 +139,6 @@ $$ x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a} $$
 
 [gimmick:iframe](https://example.com)
 
-## GitHub Gist
-
-`[gimmick:gist](gist的ID)`：
-
-```
-[gimmick:gist](5641564)
-```
-
-[gimmick:gist](5641564)
-
-## 图片轮播 Carousel
-
-`[gimmick:carousel]()` 后面同一段落里放多张图片，横向滑动切换：
-
-```
-[gimmick:carousel]()
-![图1](...)
-![图2](...)
-```
-
-[gimmick:carousel]()
-![图1](https://picsum.photos/seed/a/800/400)
-![图2](https://picsum.photos/seed/b/800/400)
-![图3](https://picsum.photos/seed/c/800/400)
-
 ## 主题
 
 - 右上角 🌓 按钮切换深色/浅色，选择会记住；不手动选时跟随系统
@@ -186,6 +161,6 @@ $$ x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a} $$
 
 ## 和原版的差异
 
-- 砍掉的 gimmick：yuml（服务已过时）、leaflet 地图、ForkMeOnGitHub、Twitter/Facebook 按钮、Google Maps
+- 砍掉的 gimmick：yuml（服务已过时）、leaflet 地图、图片轮播、GitHub Gist、ForkMeOnGitHub、Twitter/Facebook 按钮、Google Maps
 - 代码不高亮；公式用 Temml 转原生 MathML，不再是 MathJax；图表是原生 SVG，不再是 Chart.js
 - 其余写法与原版兼容，旧的 `.md` 文件可以直接搬过来
